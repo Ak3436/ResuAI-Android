@@ -239,3 +239,11 @@ fun SplashScreen(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun SplashScreenPreview() {
+    com.alok.resumemind.ui.theme.ResumeAnalyzerTheme {
+        SplashScreen(onNavigateToAnalyzer = {})
+    }
+}

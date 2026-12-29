@@ -374,3 +374,25 @@ private fun formatAnalyzedDate(timestamp: Long): String {
     )
     return formatter.format(Date(timestamp))
 }
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun ResumeHistoryItemPreview() {
+    com.alok.resumemind.ui.theme.ResumeAnalyzerTheme {
+        ResumeHistoryItem(
+            history = ResumeHistory(
+                id = 1,
+                fileName = "Senior_Android_Developer.pdf",
+                score = 88,
+                summary = "Strong background in Kotlin, Jetpack Compose, Clean Architecture, and Room Database.",
+                strengths = listOf("Clean Architecture", "Kotlin Coroutines"),
+                technicalSkills = listOf("Kotlin", "Jetpack Compose", "Room", "Coroutines"),
+                missingSkills = listOf("Docker", "CI/CD"),
+                suggestions = listOf("Add metrics to project experience"),
+                analyzedAt = System.currentTimeMillis()
+            ),
+            onClick = {},
+            onCopyClick = {}
+        )
+    }
+}

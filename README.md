@@ -1,108 +1,149 @@
-# ResuAI-Android
-An AI-powered Android application that analyzes resumes, evaluates skills, provides improvement suggestions, and helps users improve their career opportunities.
+<div align="center">
 
+  # 🤖 ResuAI – AI-Powered Resume Analyzer
 
-# ResuAI – AI-Powered Resume Analyzer
+  [![Android](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
+  [![Kotlin](https://img.shields.io/badge/Language-Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+  [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+  [![Gemini AI](https://img.shields.io/badge/AI-Google%20Gemini-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+  [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%20MVVM-FF6F00?style=for-the-badge)](https://developer.android.com/topic/architecture)
+  [![License](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
 
-ResuAI is an AI-powered Android application designed to help job seekers analyze and improve their resumes. It evaluates resume content using Google's Gemini AI and provides actionable insights, skill analysis, resume scoring, and personalized improvement suggestions.
+  <p align="center">
+    <b>Analyze Your Resume • Evaluate Skills • Identify Skill Gaps • Improve Career Opportunities</b>
+  </p>
 
-The application follows **MVVM and Clean Architecture** principles, with Jetpack Compose for the user interface and Room Database for storing resume analysis history.
-
-## 🚀 Features
-
-### 1. Resume Upload & PDF Text Extraction
-- Select PDF resumes directly from device storage.
-- Extract resume content using PDFBox.
-- Display extracted text before analysis.
-
-### 2. AI-Powered Resume Analysis
-- Analyze resume content using Google Gemini AI.
-- Generate an overall resume score.
-- Get an AI-generated resume summary.
-- Identify strengths and technical skills.
-- Detect missing or relevant skills.
-- Receive actionable resume improvement suggestions.
-
-### 3. Job Description Matching
-- Enter a target job description.
-- Compare resume content against job requirements.
-- Identify missing skills and areas for improvement.
-
-### 4. Resume Analysis History
-- Automatically save successful resume analyses.
-- Store analysis results locally using Room Database.
-- View previously analyzed resumes.
-- Open complete saved analysis details.
-- Track resume scores and previous results.
-
-### 5. Network & Error Handling
-- Monitor internet connectivity.
-- Handle API and HTTP errors.
-- Display meaningful error messages.
-- Implement retry logic for temporary network failures.
-- Manage loading and error states.
-
-## 🛠️ Tech Stack
-
-| Technology | Purpose |
-|---|---|
-| Kotlin | Primary programming language |
-| Jetpack Compose | Modern declarative UI |
-| MVVM | Presentation architecture |
-| Clean Architecture | Separation of concerns |
-| Room Database | Local data persistence |
-| Kotlin Coroutines | Asynchronous operations |
-| Kotlin Flow | Reactive data streams |
-| Retrofit | REST API integration |
-| Gson | JSON serialization and deserialization |
-| PDFBox Android | PDF text extraction |
-| Google Gemini AI | AI-powered resume analysis |
-| Node.js & Express | Backend API |
-
-## 🏗️ Architecture
-
-The application follows Clean Architecture with three main layers:
-
-- **Presentation Layer:** Jetpack Compose screens, ViewModels, and UI state management.
-- **Domain Layer:** Business models, repository interfaces, and use cases.
-- **Data Layer:** Room Database, DAO, entities, repository implementations, and API integration.
-
-Manual dependency injection is used to manage application dependencies.
-
-## 🔄 Application Workflow
-
-1. User selects a PDF resume.
-2. The application extracts text from the PDF.
-3. Extracted resume content is sent to the backend API.
-4. The backend processes the content using Gemini AI.
-5. AI-generated analysis is returned to the Android application.
-6. The application displays the score, summary, skills, and suggestions.
-7. Successful analysis results are saved locally using Room Database.
-8. Users can revisit previous analyses through Resume History.
-
-## 🔐 Security
-
-- Gemini API credentials are maintained on the backend.
-- The Android application communicates with the backend through REST APIs.
-- Resume content and personal information should not be exposed in application logs.
-
-## 📱 Future Enhancements
-
-- AI-powered interview preparation.
-- AI-generated interview questions based on resume content.
-- Personalized interview feedback.
-- Career guidance and skill recommendations.
-- Resume improvement and optimization tools.
-
-## 🎯 Project Goal
-
-The goal of ResuAI is to build an intelligent career assistance platform that helps job seekers analyze their resumes, identify skill gaps, prepare for interviews, and improve their professional opportunities.
-
-## 👨‍💻 Developer
-
-**Alok Kumar**  
-Android & Flutter Developer
+</div>
 
 ---
 
-*ResuAI – Analyze Your Resume. Understand Your Skills. Improve Your Career.*
+## 📌 Overview
+
+**ResuAI** is a modern, production-ready Android application designed to help job seekers evaluate and optimize their resumes for target job roles. Powered by **Google's Gemini AI**, ResuAI performs deep resume analysis, provides an overall resume match score, extracts key summary insights, highlights strengths & technical skills, detects missing skill gaps, and suggests actionable recommendations to boost hiring potential.
+
+Built following modern **Android Development Best Practices**, **Clean Architecture**, **MVVM Design Pattern**, **Jetpack Compose (Material 3)**, and **Room Database**.
+
+---
+
+## 📸 App Screenshots & Key Features
+
+| 🚀 Splash & Onboarding | 📄 PDF Upload & Text Extraction | 📊 AI Evaluation & Skill Chips | 📜 History & Detailed Analysis |
+| :-: | :-: | :-: | :-: |
+| <img src="docs/screenshots/splash.png" width="220" alt="Splash Screen"/> | <img src="docs/screenshots/analyzer.png" width="220" alt="Resume Analyzer"/> | <img src="docs/screenshots/result.png" width="220" alt="Analysis Result"/> | <img src="docs/screenshots/history.png" width="220" alt="Resume History"/> |
+
+### ✨ Highlights
+- 📄 **PDF Selection & Instant Extraction:** Choose PDF resumes directly from storage and view extracted text preview or full text in a custom scrollable modal pop-up.
+- 🎯 **Target Job Description Comparison:** Paste job descriptions to evaluate resume alignment against specific job roles.
+- ⚡ **AI Evaluation Engine:** Instant score generation (0–100) with dynamic color badges (Green for Excellent, Blue for Good, Orange/Red for Needs Improvement).
+- 🏷️ **Interactive Skill Chips:** Technical skills and missing skill gaps displayed as interactive Material 3 `AssistChip` tags.
+- 📋 **One-Tap Copy Feature:** Copy full analysis results or individual sections (Summary, Strengths, Skills, Suggestions) directly to clipboard.
+- 💾 **Local History Persistence:** Save past evaluations locally using Room Database for offline review.
+- 🌐 **Adaptive Edge-to-Edge Design:** Fully compliant with Android Edge-to-Edge insets, dynamic system bars, and soft keyboard IME padding.
+
+---
+
+## 🏗️ App Architecture & Tech Stack
+
+ResuAI adheres strictly to **Clean Architecture** principles with clear separation of concerns across three layers:
+
+```mermaid
+graph TD
+    subgraph Presentation Layer
+        UI["Jetpack Compose UI (ResuAI Screens)"]
+        VM["ViewModels (ResumeAnalyzerViewModel, HistoryViewModel)"]
+    end
+
+    subgraph Domain Layer
+        UC["Use Cases (AnalyzeResume, ExtractText, GetHistory)"]
+        DM["Domain Models (Resume, ResumeAnalysis, ResumeHistory)"]
+        RI["Repository Interfaces (ResumeRepository, HistoryRepository)"]
+    end
+
+    subgraph Data Layer
+        RP["Repository Implementations"]
+        API["Remote API / Retrofit (Gemini AI Backend Service)"]
+        PDF["PDF Extractor (PDFBox Android)"]
+        DB["Local Room Database (ResumeHistoryDao & Entity)"]
+    end
+
+    UI --> VM
+    VM --> UC
+    UC --> DM
+    UC --> RI
+    RP ..|> RI
+    RP --> API
+    RP --> PDF
+    RP --> DB
+```
+
+### 🛠️ Technology Stack
+
+| Component | Library / Framework | Description |
+|---|---|---|
+| **Language** | Kotlin 2.0+ | Modern, concise, and type-safe language |
+| **UI Framework** | Jetpack Compose (Material 3) | Declarative UI with adaptive Edge-to-Edge support |
+| **Architecture** | MVVM + Clean Architecture | Unidirectional data flow and clear layer boundaries |
+| **Database** | Room Database + KSP | Local offline persistence for evaluation history |
+| **Networking** | Retrofit 2 + OkHttp 4 | RESTful API integration with retry helper logic |
+| **Async Operations** | Kotlin Coroutines & StateFlow | Reactive state management and asynchronous processing |
+| **PDF Extraction** | PDFBox Android | On-device PDF document parsing and text extraction |
+| **AI Integration** | Google Gemini AI | Natural language processing and resume scoring |
+
+---
+
+## 🔄 Data Flow & Sequence
+
+1. **PDF Pick & Parse:** User selects a PDF resume $\rightarrow$ `PDFBox Android` extracts raw resume text.
+2. **Optional Role Match:** User optionally inputs a target job description for comparison.
+3. **AI Processing:** Extracted content is sent via Retrofit REST API to Gemini AI backend.
+4. **Evaluation Display:** UI displays the score badge, summary, strength bullets, skill chips, and improvement suggestions.
+5. **Local Persistence:** Result is automatically saved to Room Database (`resume_history` table).
+6. **History Review:** Users can view, inspect full details, open source PDF, or copy results at any time.
+
+---
+
+## 💻 Installation & Setup
+
+### Prerequisites
+- Android Studio Ladybug (2024.2.1+) or newer
+- JDK 11 or higher
+- Android SDK 35 (Android 15)
+
+### Running the App
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Ak3436/ResuAI-Android.git
+   cd ResuAI-Android
+   ```
+2. Open the project in Android Studio.
+3. Sync Gradle and build the project:
+   ```bash
+   ./gradlew assembleDebug
+   ```
+4. Run on an Android emulator or physical device (Android 8.0+ / API 28+).
+
+---
+
+## 🌟 GitHub Repository Profile Recommendations
+
+To optimize the repository presentation on GitHub, set the following repository configuration:
+
+### 📝 About Section
+> **Description:** 🤖 ResuAI – Production-ready AI-powered Android App for Resume Analysis, Skill Gap Evaluation & Job Matching built with Kotlin, Jetpack Compose, Clean Architecture, Room & Gemini AI.  
+> **Website:** `https://github.com/Ak3436/ResuAI-Android`  
+
+### 🏷️ Repository Topics
+`android` • `kotlin` • `jetpack-compose` • `clean-architecture` • `mvvm` • `gemini-ai` • `resume-analyzer` • `room-database` • `material3` • `pdfbox` • `android-app`
+
+---
+
+## 👨‍💻 Developer & License
+
+**Developed by:** [Alok Kumar](https://github.com/Ak3436)  
+**License:** Distributed under the MIT License. See `LICENSE` for more information.
+
+---
+
+<p align="center">
+  <i>ResuAI – Analyze Your Resume. Understand Your Skills. Elevate Your Career.</i>
+</p>
