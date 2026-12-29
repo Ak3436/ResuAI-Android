@@ -1,0 +1,51 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Document Base Sheet -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,28 C34,25.791 35.791,24 38,24 L58,24 L74,40 L74,80 C74,82.209 72.209,84 70,84 L38,84 C35.791,84 34,82.209 34,80 Z" />
+
+    <!-- Document Corner Fold -->
+    <path
+        android:fillColor="#D0BCFF"
+        android:pathData="M58,24 L74,40 L58,40 Z" />
+
+    <!-- Resume Text Lines -->
+    <path
+        android:fillColor="#6750A4"
+        android:pathData="M42,42 L66,42 A2,2 0 0,1 66,46 L42,46 A2,2 0 0,1 42,42 Z" />
+    <path
+        android:fillColor="#7D5260"
+        android:pathData="M42,50 L60,50 A2,2 0 0,1 60,54 L42,54 A2,2 0 0,1 42,50 Z" />
+    <path
+        android:fillColor="#7D5260"
+        android:pathData="M42,58 L54,58 A2,2 0 0,1 54,62 L42,62 A2,2 0 0,1 42,58 Z" />
+    <path
+        android:fillColor="#7D5260"
+        android:pathData="M42,66 L50,66 A2,2 0 0,1 50,70 L42,70 A2,2 0 0,1 42,66 Z" />
+
+    <!-- AI Golden Star (Top Right) -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M78,20 C78,23.866 75.866,27 72,27 C75.866,27 78,30.134 78,34 C78,30.134 81.134,27 85,27 C81.134,27 78,23.866 78,20 Z" />
+
+    <!-- AI Small Star (Bottom Left) -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M28,62 C28,64.209 26.209,66 24,66 C26.209,66 28,67.791 28,70 C28,67.791 29.791,66 32,66 C29.791,66 28,64.209 28,62 Z" />
+
+    <!-- Green Check Badge -->
+    <path
+        android:fillColor="#00E676"
+        android:pathData="M70,68 C70,61.925 65.075,57 59,57 C52.925,57 48,61.925 48,68 C48,74.075 52.925,79 59,79 C65.075,79 70,74.075 70,68 Z" />
+
+    <!-- Check Mark inside Badge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M57.2,71.8 L54.1,68.7 L52.8,70 L57.2,74.4 L65.2,65.6 L63.9,64.3 Z" />
+
+</vector>

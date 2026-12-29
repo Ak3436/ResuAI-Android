@@ -1,0 +1,74 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+
+    <!-- Circle Background with Gradient -->
+    <path
+        android:pathData="M60,10 C32.386,10 10,32.386 10,60 C10,87.614 32.386,110 60,110 C87.614,110 110,87.614 110,60 C110,32.386 87.614,10 60,10 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="100"
+                android:endY="100"
+                android:startX="20"
+                android:startY="20"
+                android:type="linear">
+                <item android:color="#6750A4" android:offset="0.0" />
+                <item android:color="#381E72" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing Outer Accent Ring -->
+    <path
+        android:pathData="M60,14 C34.595,14 14,34.595 14,60 C14,85.405 34.595,106 60,106 C85.405,106 106,85.405 106,60 C106,34.595 85.405,14 60,14 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#9A82DB" />
+
+    <!-- Document Base Sheet -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,32 C38,29.791 39.791,28 42,28 L66,28 L82,44 L82,88 C82,90.209 80.209,92 78,92 L42,92 C39.791,92 38,90.209 38,88 Z" />
+
+    <!-- Document Fold Corner -->
+    <path
+        android:fillColor="#D0BCFF"
+        android:pathData="M66,28 L82,44 L66,44 Z" />
+
+    <!-- Resume Lines -->
+    <path
+        android:fillColor="#6750A4"
+        android:pathData="M46,46 L74,46 A2,2 0 0,1 74,50 L46,50 A2,2 0 0,1 46,46 Z" />
+    <path
+        android:fillColor="#7D5260"
+        android:pathData="M46,56 L68,56 A2,2 0 0,1 68,60 L46,60 A2,2 0 0,1 46,56 Z" />
+    <path
+        android:fillColor="#7D5260"
+        android:pathData="M46,66 L62,66 A2,2 0 0,1 62,70 L46,70 A2,2 0 0,1 46,66 Z" />
+    <path
+        android:fillColor="#7D5260"
+        android:pathData="M46,76 L58,76 A2,2 0 0,1 58,80 L46,80 A2,2 0 0,1 46,76 Z" />
+
+    <!-- AI Spark Stars -->
+    <!-- Large Star (Top Right) -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M88,24 C88,28.418 84.418,32 80,32 C84.418,32 88,35.582 88,40 C88,35.582 91.582,32 96,32 C91.582,32 88,28.418 88,24 Z" />
+
+    <!-- Small Star (Bottom Left) -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M30,70 C30,72.761 27.761,75 25,75 C27.761,75 30,77.239 30,80 C30,77.239 32.239,75 35,75 C32.239,75 30,72.761 30,70 Z" />
+
+    <!-- Green Check Badge (Success/Score) -->
+    <path
+        android:fillColor="#00E676"
+        android:pathData="M78,74 C78,67.373 72.627,62 66,62 C59.373,62 54,67.373 54,74 C54,80.627 59.373,86 66,86 C72.627,86 78,80.627 78,74 Z" />
+
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M64,78.2 L60.4,74.6 L59,76 L64,81 L74,71 L72.6,69.6 Z" />
+
+</vector>
