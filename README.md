@@ -70,7 +70,7 @@ graph TD
     VM --> UC
     UC --> DM
     UC --> RI
-    RP ..|> RI
+    RP --> RI
     RP --> API
     RP --> PDF
     RP --> DB
