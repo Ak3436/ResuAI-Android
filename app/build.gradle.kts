@@ -88,4 +88,7 @@ dependencies {
 
 // OkHttp Logging
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+    // Coroutine Testing
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }

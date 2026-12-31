@@ -20,5 +20,8 @@ data class ResumeHistory(
 
     val jobDescription: String? = null,
 
+    val targetJobRole: String? = null,
+
     val analyzedAt: Long
+
 )

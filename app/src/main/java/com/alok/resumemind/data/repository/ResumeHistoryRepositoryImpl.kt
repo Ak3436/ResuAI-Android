@@ -60,6 +60,7 @@ class ResumeHistoryRepositoryImpl(
             missingSkills = missingSkills,
             suggestions = suggestions,
             jobDescription = jobDescription,
+            targetJobRole = targetJobRole,
             analyzedAt = analyzedAt
         )
     }
@@ -77,6 +78,7 @@ class ResumeHistoryRepositoryImpl(
             missingSkills = missingSkills,
             suggestions = suggestions,
             jobDescription = jobDescription,
+            targetJobRole = targetJobRole,
             analyzedAt = analyzedAt
         )
     }

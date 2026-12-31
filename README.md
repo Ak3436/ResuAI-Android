@@ -122,6 +122,14 @@ graph TD
    ```
 4. Run on an Android emulator or physical device (Android 8.0+ / API 28+).
 
+### Connecting to the local backend
+
+- Start the backend on your development PC on port `5000`.
+- The Android Studio emulator connects through `10.0.2.2`.
+- For a USB-connected physical phone, enable USB debugging and run
+  `adb reverse tcp:5000 tcp:5000` after connecting the phone. Run this again
+  after reconnecting the device.
+
 ---
 
 ## 🌟 GitHub Repository Profile Recommendations

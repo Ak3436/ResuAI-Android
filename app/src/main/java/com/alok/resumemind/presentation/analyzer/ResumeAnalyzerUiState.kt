@@ -19,5 +19,10 @@ data class ResumeAnalyzerUiState(
     // Job description
     val jobDescription: String = "",
 
-    val historySaveMessage: String? = null
+    // History save status
+    val historySaveMessage: String? = null,
+
+
+    // Target Job Role
+    val targetJobRole: String = "",
 )

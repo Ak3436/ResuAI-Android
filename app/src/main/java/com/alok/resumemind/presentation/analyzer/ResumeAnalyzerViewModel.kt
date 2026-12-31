@@ -2,6 +2,7 @@
 package com.alok.resumemind.presentation.analyzer
 
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alok.resumemind.domain.model.Resource
@@ -22,14 +23,11 @@ class ResumeAnalyzerViewModel(
     private val saveResumeHistoryUseCase: SaveResumeHistoryUseCase
 ) : ViewModel() {
 
-    private val _uiState =
-        MutableStateFlow(ResumeAnalyzerUiState())
-
+    private val _uiState = MutableStateFlow(ResumeAnalyzerUiState())
     val uiState = _uiState.asStateFlow()
 
     // Step 1: PDF selected
     fun onResumeSelected(resume: Resume) {
-
         _uiState.update {
             it.copy(
                 selectedResume = resume,
@@ -46,9 +44,7 @@ class ResumeAnalyzerViewModel(
 
     // Step 2: Extract PDF text
     private fun extractResumeText(uri: Uri) {
-
         viewModelScope.launch {
-
             _uiState.update {
                 it.copy(
                     isLoading = true,
@@ -57,7 +53,6 @@ class ResumeAnalyzerViewModel(
             }
 
             try {
-
                 val text = extractResumeTextUseCase(uri)
 
                 _uiState.update {
@@ -71,7 +66,6 @@ class ResumeAnalyzerViewModel(
                 throw e
 
             } catch (e: Exception) {
-
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -83,24 +77,39 @@ class ResumeAnalyzerViewModel(
         }
     }
 
-    // Step 3: Update job description
-    fun onJobDescriptionChanged(value: String) {
+    // Step 3: Update Target Job Role
+    fun onTargetJobRoleChanged(value: String) {
+        _uiState.update {
+            it.copy(targetJobRole = value)
+        }
+    }
 
+    // Step 4: Update Job Description
+    fun onJobDescriptionChanged(value: String) {
         _uiState.update {
             it.copy(jobDescription = value)
         }
     }
 
-    // Step 4: Analyze resume using Gemini
+    // Step 5: Analyze resume
     fun analyzeResume() {
-
         val currentState = _uiState.value
         val resumeText = currentState.extractedText
+        val targetJobRole = currentState.targetJobRole.trim()
 
         if (resumeText.isNullOrBlank()) {
             _uiState.update {
                 it.copy(
                     analysisError = "Please select a valid resume first."
+                )
+            }
+            return
+        }
+
+        if (targetJobRole.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    analysisError = "Target Job Role is required. Please enter your target role."
                 )
             }
             return
@@ -120,7 +129,6 @@ class ResumeAnalyzerViewModel(
         }
 
         viewModelScope.launch {
-
             _uiState.update {
                 it.copy(
                     isAnalyzing = true,
@@ -131,28 +139,29 @@ class ResumeAnalyzerViewModel(
             }
 
             try {
+                Log.d(
+                    "ResumeAnalyzerVM",
+                    "Analyzing resume with targetJobRole='$targetJobRole', jobDescriptionLength=${currentState.jobDescription.length}"
+                )
 
                 when (
                     val result = analyzeResumeUseCase(
                         resumeText = resumeText,
+                        targetJobRole = targetJobRole,
                         jobDescription = currentState.jobDescription
                             .takeIf { it.isNotBlank() }
                     )
                 ) {
-
                     is Resource.Success -> {
-
-                        // Display successful AI analysis
                         _uiState.update {
                             it.copy(
+                                isAnalyzing = false,
                                 analysisResult = result.data,
                                 analysisError = null
                             )
                         }
 
-                        // Step 5: Save successful analysis into Room
                         try {
-
                             val history = ResumeHistory(
                                 fileName = selectedResume.fileName,
                                 score = result.data.score,
@@ -163,6 +172,7 @@ class ResumeAnalyzerViewModel(
                                 suggestions = result.data.suggestions,
                                 jobDescription = currentState.jobDescription
                                     .takeIf { it.isNotBlank() },
+                                targetJobRole = targetJobRole,
                                 analyzedAt = System.currentTimeMillis()
                             )
 
@@ -170,9 +180,7 @@ class ResumeAnalyzerViewModel(
 
                             _uiState.update {
                                 it.copy(
-                                    isAnalyzing = false,
-                                    historySaveMessage =
-                                        "Analysis saved to history."
+                                    historySaveMessage = "Analysis saved to history."
                                 )
                             }
 
@@ -180,10 +188,9 @@ class ResumeAnalyzerViewModel(
                             throw e
 
                         } catch (e: Exception) {
-
+                            Log.e("ResumeAnalyzerVM", "Failed to save history", e)
                             _uiState.update {
                                 it.copy(
-                                    isAnalyzing = false,
                                     historySaveMessage =
                                         "Analysis completed, but history could not be saved: " +
                                                 (e.localizedMessage
@@ -194,7 +201,7 @@ class ResumeAnalyzerViewModel(
                     }
 
                     is Resource.Error -> {
-
+                        Log.e("ResumeAnalyzerVM", "Analysis error: ${result.message}")
                         _uiState.update {
                             it.copy(
                                 isAnalyzing = false,
@@ -204,21 +211,18 @@ class ResumeAnalyzerViewModel(
                     }
 
                     is Resource.Loading -> {
-
                         _uiState.update {
-                            it.copy(
-                                isAnalyzing = true
-                            )
+                            it.copy(isAnalyzing = true)
                         }
                     }
                 }
 
             } catch (e: CancellationException) {
-
+                _uiState.update { it.copy(isAnalyzing = false) }
                 throw e
 
             } catch (e: Exception) {
-
+                Log.e("ResumeAnalyzerVM", "Unhandled Exception in analyzeResume", e)
                 _uiState.update {
                     it.copy(
                         isAnalyzing = false,

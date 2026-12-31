@@ -1,6 +1,7 @@
 package com.alok.resumemind.data.repository
 
 import android.net.Uri
+import android.util.Log
 import com.alok.resumemind.data.pdf.ResumePdfExtractor
 import com.alok.resumemind.data.remote.RetryHelper
 import com.alok.resumemind.data.remote.api.ResumeApiService
@@ -24,19 +25,28 @@ class ResumeRepositoryImpl(
 
     override suspend fun analyzeResume(
         resumeText: String,
+        targetJobRole: String?,
         jobDescription: String?
     ): Resource<ResumeAnalysis> {
         return try {
+            val request = AnalyzeResumeRequest(
+                resumeText = resumeText,
+                targetJobRole = targetJobRole,
+                jobRole = targetJobRole,
+                targetJobRoleSnake = targetJobRole,
+                jobDescription = jobDescription
+            )
+
+            Log.d("AnalyzeResumeAPI", "Sending Request to api/v1/resume/analyze:")
+            Log.d("AnalyzeResumeAPI", "Request Body -> targetJobRole='$targetJobRole', jobDescription='$jobDescription', textLength=${resumeText.length}")
+
             val response = RetryHelper.executeWithRetry(
-                maxRetries = 3
+                maxRetries = 2
             ) {
-                apiService.analyzeResume(
-                    AnalyzeResumeRequest(
-                        resumeText = resumeText,
-                        jobDescription = jobDescription
-                    )
-                )
+                apiService.analyzeResume(request)
             }
+
+            Log.d("AnalyzeResumeAPI", "Received Response: success=${response.success}, message=${response.message}, data=${response.data}")
 
             if (!response.success || response.data == null) {
                 Resource.Error(
@@ -50,6 +60,7 @@ class ResumeRepositoryImpl(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Log.e("AnalyzeResumeAPI", "API Call Failed: ${e.message}", e)
             Resource.Error(
                 message = e.localizedMessage ?: "An unexpected error occurred"
             )

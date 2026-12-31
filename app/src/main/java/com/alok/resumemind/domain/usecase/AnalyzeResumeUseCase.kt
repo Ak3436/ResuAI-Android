@@ -4,14 +4,14 @@ import com.alok.resumemind.domain.model.Resource
 import com.alok.resumemind.domain.model.ResumeAnalysis
 import com.alok.resumemind.domain.repository.ResumeRepository
 
-
 class AnalyzeResumeUseCase(
     private val repository: ResumeRepository
 ) {
 
     suspend operator fun invoke(
         resumeText: String,
-        jobDescription: String?
+        targetJobRole: String? = null,
+        jobDescription: String? = null
     ): Resource<ResumeAnalysis> {
 
         if (resumeText.isBlank()) {
@@ -22,6 +22,7 @@ class AnalyzeResumeUseCase(
 
         return repository.analyzeResume(
             resumeText = resumeText,
+            targetJobRole = targetJobRole,
             jobDescription = jobDescription
         )
     }

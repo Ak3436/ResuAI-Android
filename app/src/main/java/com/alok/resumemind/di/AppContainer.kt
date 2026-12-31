@@ -3,6 +3,11 @@ package com.alok.resumemind.di
 
 import android.content.Context
 import androidx.room.Room
+import com.alok.resumemind.data.remote.api.SkillLearningApiService
+import com.alok.resumemind.data.repository.SkillLearningRepositoryImpl
+import com.alok.resumemind.domain.repository.SkillLearningRepository
+import com.alok.resumemind.domain.usecase.GetSkillLearningUseCase
+import com.alok.resumemind.presentation.skilllearning.SkillLearningViewModelFactory
 import com.alok.resumemind.data.local.ResumeHistoryDatabase
 import com.alok.resumemind.data.pdf.ResumePdfExtractorImpl
 import com.alok.resumemind.data.remote.api.RetrofitClient
@@ -59,13 +64,19 @@ class AppContainer(context: Context) {
         NetworkConnectivityObserverImpl(context)
 
     // Room Database
+
     val resumeHistoryDatabase: ResumeHistoryDatabase by lazy {
         Room.databaseBuilder(
             applicationContext,
             ResumeHistoryDatabase::class.java,
             "resume_history_database"
-        ).build()
+        )
+            .addMigrations(
+                ResumeHistoryDatabase.MIGRATION_1_2
+            )
+            .build()
     }
+
 
     // Resume History DAO
     val resumeHistoryDao by lazy {
@@ -109,6 +120,36 @@ class AppContainer(context: Context) {
     val getResumeHistoryByIdUseCase: GetResumeHistoryByIdUseCase by lazy {
         GetResumeHistoryByIdUseCase(
             repository = resumeHistoryRepository
+        )
+    }
+    // Skill Learning API
+//    private val skillLearningApiService: SkillLearningApiService by lazy {
+//        RetrofitClient.retrofit.create(SkillLearningApiService::class.java)
+//    }
+
+    // Skill Learning API
+    private val skillLearningApiService: SkillLearningApiService by lazy {
+        RetrofitClient.skillLearningApiService
+    }
+
+    // Skill Learning Repository
+    private val skillLearningRepository: SkillLearningRepository by lazy {
+        SkillLearningRepositoryImpl(
+            apiService = skillLearningApiService
+        )
+    }
+
+    // Skill Learning UseCase
+    val getSkillLearningUseCase: GetSkillLearningUseCase by lazy {
+        GetSkillLearningUseCase(
+            repository = skillLearningRepository
+        )
+    }
+
+    // Skill Learning ViewModel Factory
+    val skillLearningViewModelFactory: SkillLearningViewModelFactory by lazy {
+        SkillLearningViewModelFactory(
+            getSkillLearningUseCase = getSkillLearningUseCase
         )
     }
 }

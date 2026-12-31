@@ -1,5 +1,6 @@
 package com.alok.resumemind.presentation.analyzer
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -7,11 +8,17 @@ import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +27,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -44,11 +52,16 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
@@ -59,6 +72,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,6 +95,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -106,16 +122,90 @@ import java.util.Locale
 @Composable
 fun ResumeAnalyzerScreen(
     viewModel: ResumeAnalyzerViewModel,
-    onHistoryClick: () -> Unit = {}
+    onHistoryClick: () -> Unit = {},
+    onMissingSkillClick: (String, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
-    var showFullTextDialog by remember { mutableStateOf(false) }
+
+    var showFullTextDialog by remember {
+        mutableStateOf(false)
+    }
+
+    var targetJobRoleError by remember {
+        mutableStateOf(false)
+    }
+
+    var isInputCollapsed by remember {
+        mutableStateOf(false)
+    }
+
+    var isListeningTargetRole by remember { mutableStateOf(false) }
+    var isListeningJobDesc by remember { mutableStateOf(false) }
+
+    // Speech-to-Text Launcher for Target Job Role
+    val roleSpeechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result: ActivityResult ->
+        isListeningTargetRole = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spokenText = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spokenText.isNullOrBlank()) {
+                viewModel.onTargetJobRoleChanged(spokenText)
+                targetJobRoleError = false
+            }
+        }
+    }
+
+    // Speech-to-Text Launcher for Job Description
+    val descSpeechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result: ActivityResult ->
+        isListeningJobDesc = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spokenText = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spokenText.isNullOrBlank()) {
+                val currentText = state.jobDescription
+                val newText = if (currentText.isBlank()) spokenText else "$currentText $spokenText"
+                viewModel.onJobDescriptionChanged(newText)
+            }
+        }
+    }
+
+    fun launchSpeechToText(
+        launcher: ActivityResultLauncher<Intent>,
+        onListeningStateChange: (Boolean) -> Unit
+    ) {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                )
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak clearly into microphone...")
+            }
+            onListeningStateChange(true)
+            launcher.launch(intent)
+        } catch (_: Exception) {
+            onListeningStateChange(false)
+            Toast.makeText(
+                context,
+                "Speech recognition is not supported on this device.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     // Automatically scroll down to show the result section when analysis completes
     LaunchedEffect(state.analysisResult) {
         if (state.analysisResult != null) {
+            isInputCollapsed = true
             delay(100)
             scrollState.animateScrollTo(scrollState.maxValue)
         }
@@ -224,110 +314,101 @@ fun ResumeAnalyzerScreen(
                 }
             }
 
-            // PDF Selection Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            // Full-Screen Semi-Transparent Overlay Dialog during Active Analysis
+            if (state.isAnalyzing) {
+                Dialog(
+                    onDismissRequest = {},
+                    properties = DialogProperties(
+                        dismissOnBackPress = false,
+                        dismissOnClickOutside = false,
+                        usePlatformDefaultWidth = false
+                    )
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color.Black.copy(alpha = 0.68f)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.PictureAsPdf,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "Select Resume PDF",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            pdfPicker.launch(arrayOf("application/pdf"))
-                        },
-                        enabled = !state.isLoading && !state.isAnalyzing,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PictureAsPdf,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (state.selectedResume == null) "Choose PDF File" else "Change PDF File")
-                    }
-
-                    state.selectedResume?.let { resume ->
-                        HorizontalDivider()
-
-                        Surface(
-                            onClick = {
-                                openPdfUri(context, resume.uri)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                            modifier = Modifier.fillMaxWidth()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Card(
+                                modifier = Modifier.fillMaxWidth(0.88f),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                    modifier = Modifier.padding(end = 12.dp)
+                                Column(
+                                    modifier = Modifier.padding(28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Description,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .padding(8.dp)
-                                            .size(24.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = resume.fileName,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "Size: ${formatFileSize(resume.fileSize)} • Tap to view PDF",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        openPdfUri(context, resume.uri)
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(72.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(48.dp),
+                                                strokeWidth = 3.5.dp,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Default.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        }
                                     }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                        contentDescription = "Open PDF",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
+
+                                    Text(
+                                        text = "Analyzing Resume...",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
                                     )
+
+                                    Text(
+                                        text = if (state.targetJobRole.isNotBlank()) {
+                                            "AI is evaluating skills, strengths & match score for '${state.targetJobRole.trim()}'..."
+                                        } else {
+                                            "AI is evaluating skills, strengths & calculating overall match score..."
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = 20.sp
+                                    )
+
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Psychology,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "Generating personalized AI feedback...",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -335,55 +416,23 @@ fun ResumeAnalyzerScreen(
                 }
             }
 
-            // PDF Extraction Loading State
-            if (state.isLoading) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.5.dp
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Extracting resume text...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-
-            // PDF Extraction Error
-            state.errorMessage?.let { error ->
-                Text(
-                    text = error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            // Extracted Text Card with Copy Option & Custom Pop-up Dialog
-            state.extractedText?.let { extractedText ->
+            // Compact Collapsed Input Summary Bar (shown after Analysis Result is generated)
+            AnimatedVisibility(
+                visible = isInputCollapsed && state.analysisResult != null,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showFullTextDialog = true },
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    )
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -392,104 +441,103 @@ fun ResumeAnalyzerScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Description,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Extracted Resume Text",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Description,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = state.selectedResume?.fileName ?: "Selected Resume PDF",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (state.targetJobRole.isNotBlank()) {
+                                        Text(
+                                            text = "Role: ${state.targetJobRole.trim()}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
 
                             Row(
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                IconButton(
-                                    onClick = {
-                                        copyToClipboard(context, "Extracted Resume Text", extractedText)
-                                    },
-                                    modifier = Modifier.size(32.dp)
+                                // Select Another PDF Button
+                                OutlinedButton(
+                                    onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.ContentCopy,
-                                        contentDescription = "Copy Text",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        imageVector = Icons.Default.PictureAsPdf,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
                                     )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Select Another PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
 
+                                // Expand Button
                                 IconButton(
-                                    onClick = { showFullTextDialog = true },
-                                    modifier = Modifier.size(32.dp)
+                                    onClick = { isInputCollapsed = false },
+                                    modifier = Modifier.size(34.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Fullscreen,
-                                        contentDescription = "View Full Extracted Text",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        imageVector = Icons.Default.ExpandMore,
+                                        contentDescription = "Expand Inputs",
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
-                        }
-
-                        Text(
-                            text = extractedText,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 5,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${extractedText.length} characters extracted",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Text(
-                                text = "Tap to view full text 🔍",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
                 }
             }
 
-            // Custom Dialog Pop-up to display full extracted CV text
-            if (showFullTextDialog && state.extractedText != null) {
-                Dialog(
-                    onDismissRequest = { showFullTextDialog = false },
-                    properties = DialogProperties(
-                        usePlatformDefaultWidth = false
-                    )
+            // Full Expanded Inputs Container (shown before analysis or when manually expanded)
+            AnimatedVisibility(
+                visible = !isInputCollapsed || state.analysisResult == null,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth(0.92f)
-                            .fillMaxHeight(0.85f),
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 6.dp
+                    // PDF Selection Card
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // Dialog Header
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -500,145 +548,377 @@ fun ResumeAnalyzerScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Description,
+                                        imageVector = Icons.Default.PictureAsPdf,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        text = "Full Extracted Text",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold
+                                        text = "Select Resume PDF",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                if (state.analysisResult != null) {
                                     IconButton(
-                                        onClick = {
-                                            copyToClipboard(
-                                                context,
-                                                "Full Resume Text",
-                                                state.extractedText!!
-                                            )
-                                        }
+                                        onClick = { isInputCollapsed = true },
+                                        modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.ContentCopy,
-                                            contentDescription = "Copy All Text",
+                                            imageVector = Icons.Default.ExpandLess,
+                                            contentDescription = "Collapse Inputs",
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
-
-                                    IconButton(
-                                        onClick = { showFullTextDialog = false }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "Close Dialog"
-                                        )
-                                    }
                                 }
                             }
 
-                            HorizontalDivider()
-
-                            // Scrollable Full Text Body Container
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .background(
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        shape = RoundedCornerShape(14.dp)
-                                    )
-                                    .padding(14.dp)
-                                    .verticalScroll(rememberScrollState())
-                            ) {
-                                Text(
-                                    text = state.extractedText!!,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            // Bottom Close Button
                             Button(
-                                onClick = { showFullTextDialog = false },
+                                onClick = {
+                                    pdfPicker.launch(arrayOf("application/pdf"))
+                                },
+                                enabled = !state.isLoading && !state.isAnalyzing,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(if (state.selectedResume == null) "Choose PDF File" else "Change PDF File")
+                            }
+
+                            state.selectedResume?.let { resume ->
+                                HorizontalDivider()
+
+                                Surface(
+                                    onClick = {
+                                        openPdfUri(context, resume.uri)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                            modifier = Modifier.padding(end = 12.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Description,
+                                                contentDescription = null,
+                                                modifier = Modifier
+                                                    .padding(8.dp)
+                                                    .size(24.dp),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = resume.fileName,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "Size: ${formatFileSize(resume.fileSize)} • Tap to view PDF",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = {
+                                                openPdfUri(context, resume.uri)
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                                contentDescription = "Open PDF",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // PDF Extraction Loading State
+                    if (state.isLoading) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    strokeWidth = 2.5.dp
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = "Close",
-                                    fontWeight = FontWeight.Bold
+                                    text = "Extracting resume text...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
                     }
-                }
-            }
 
-            // Job Description Text Field
-            OutlinedTextField(
-                value = state.jobDescription,
-                onValueChange = {
-                    viewModel.onJobDescriptionChanged(it)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                label = {
-                    Text("Target Job Description (Optional)")
-                },
-                placeholder = {
-                    Text("Paste the job description here for targeted matching...")
-                },
-                minLines = 3,
-                maxLines = 6,
-                enabled = !state.isAnalyzing,
-                supportingText = {
-                    Text("Provide a job description to get role-specific skill gap analysis.")
-                }
-            )
+                    // PDF Extraction Error
+                    state.errorMessage?.let { error ->
+                        Text(
+                            text = error,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
 
-            // Analyze Action Button
-            Button(
-                onClick = {
-                    viewModel.analyzeResume()
-                },
-                enabled = !state.isAnalyzing &&
-                        !state.isLoading &&
-                        !state.extractedText.isNullOrBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(14.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
-            ) {
-                if (state.isAnalyzing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
+                    // Extracted Text Card with Copy Option & Custom Pop-up Dialog
+                    state.extractedText?.let { extractedText ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showFullTextDialog = true },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Description,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Extracted Resume Text",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                copyToClipboard(context, "Extracted Resume Text", extractedText)
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.ContentCopy,
+                                                contentDescription = "Copy Text",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = { showFullTextDialog = true },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Fullscreen,
+                                                contentDescription = "View Full Extracted Text",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = extractedText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 5,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${extractedText.length} characters extracted",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+
+                                    Text(
+                                        text = "Tap to view full text 🔍",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = state.targetJobRole,
+                        onValueChange = { value ->
+                            viewModel.onTargetJobRoleChanged(value)
+
+                            if (value.isNotBlank()) {
+                                targetJobRoleError = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        label = {
+                            Text("Target Job Role *")
+                        },
+                        placeholder = {
+                            Text("e.g. Android Developer, Data Analyst, HR Manager")
+                        },
+                        singleLine = true,
+                        enabled = !state.isAnalyzing,
+                        isError = targetJobRoleError,
+                        trailingIcon = {
+                            IconButton(
+                                onClick = {
+                                    launchSpeechToText(roleSpeechLauncher) { isListening ->
+                                        isListeningTargetRole = isListening
+                                    }
+                                },
+                                enabled = !state.isAnalyzing
+                            ) {
+                                Icon(
+                                    imageVector = if (isListeningTargetRole) Icons.Default.MicOff else Icons.Default.Mic,
+                                    contentDescription = "Voice Input for Target Job Role",
+                                    tint = if (isListeningTargetRole) {
+                                        MaterialTheme.colorScheme.error
+                                    } else if (state.targetJobRole.isNotBlank()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        },
+                        supportingText = {
+                            Text(
+                                text = if (targetJobRoleError) {
+                                    "Please enter your target job role."
+                                } else {
+                                    "Tap mic icon to speak your role."
+                                },
+                                color = if (targetJobRoleError) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Analyzing Resume...",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+
+                    // Job Description Text Field
+                    OutlinedTextField(
+                        value = state.jobDescription,
+                        onValueChange = {
+                            viewModel.onJobDescriptionChanged(it)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        label = {
+                            Text("Target Job Description (Optional)")
+                        },
+                        placeholder = {
+                            Text("Paste or speak the job description here for targeted matching...")
+                        },
+                        minLines = 3,
+                        maxLines = 6,
+                        enabled = !state.isAnalyzing,
+                        trailingIcon = {
+                            IconButton(
+                                onClick = {
+                                    launchSpeechToText(descSpeechLauncher) { isListening ->
+                                        isListeningJobDesc = isListening
+                                    }
+                                },
+                                enabled = !state.isAnalyzing
+                            ) {
+                                Icon(
+                                    imageVector = if (isListeningJobDesc) Icons.Default.MicOff else Icons.Default.Mic,
+                                    contentDescription = "Voice Input for Job Description",
+                                    tint = if (isListeningJobDesc) {
+                                        MaterialTheme.colorScheme.error
+                                    } else if (state.jobDescription.isNotBlank()) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        },
+                        supportingText = {
+                            Text("Tap mic icon to dictate job description.")
+                        }
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Analyze Resume",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+
+                    // Analyze Action Button
+                    Button(
+                        onClick = {
+                            if (state.targetJobRole.isBlank()) {
+                                targetJobRoleError = true
+                            } else {
+                                targetJobRoleError = false
+                                viewModel.analyzeResume()
+                            }
+                        },
+                        enabled = !state.isAnalyzing &&
+                                !state.isLoading &&
+                                !state.extractedText.isNullOrBlank(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Analyze Resume",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
@@ -652,7 +932,12 @@ fun ResumeAnalyzerScreen(
                 AnalysisErrorView(
                     message = error,
                     onRetry = {
-                        viewModel.analyzeResume()
+                        if (state.targetJobRole.isBlank()) {
+                            targetJobRoleError = true
+                        } else {
+                            targetJobRoleError = false
+                            viewModel.analyzeResume()
+                        }
                     }
                 )
             }
@@ -666,16 +951,37 @@ fun ResumeAnalyzerScreen(
                     Column(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+
                         ResumeAnalysisResultSection(
                             analysis = result,
+                            targetJobRole = state.targetJobRole,
                             onCopyClick = {
                                 copyToClipboard(
                                     context,
                                     "Resume Analysis Result",
                                     formatAnalysisForCopy(result)
                                 )
+                            },
+                            onMissingSkillClick = { skillName, jobRole ->
+                                if (jobRole.isBlank()) {
+                                    targetJobRoleError = true
+                                } else {
+                                    targetJobRoleError = false
+                                    onMissingSkillClick(skillName, jobRole)
+                                }
                             }
                         )
+
+//                        ResumeAnalysisResultSection(
+//                            analysis = result,
+//                            onCopyClick = {
+//                                copyToClipboard(
+//                                    context,
+//                                    "Resume Analysis Result",
+//                                    formatAnalysisForCopy(result)
+//                                )
+//                            }
+//                        )
 
                         // Room Database Save Status
                         state.historySaveMessage?.let { message ->
@@ -871,9 +1177,13 @@ fun getScoreLabel(score: Int): String {
 @Composable
 private fun ResumeAnalysisResultSection(
     analysis: ResumeAnalysis,
-    onCopyClick: () -> Unit
+    targetJobRole: String = "",
+    onCopyClick: () -> Unit,
+    onMissingSkillClick: (String, String) -> Unit
 ) {
     val context = LocalContext.current
+    val scoreColor = getScoreColor(analysis.score)
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -908,7 +1218,7 @@ private fun ResumeAnalysisResultSection(
                     )
                 }
 
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = onCopyClick,
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -918,27 +1228,28 @@ private fun ResumeAnalysisResultSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Copy")
+                    Text("Copy Report")
                 }
             }
 
             // Score Banner Card
-            val scoreColor = getScoreColor(analysis.score)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = scoreColor.copy(alpha = 0.12f)
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
                         Text(
-                            text = "Overall Resume Score",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "OVERALL RESUME SCORE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp
                         )
                         Text(
                             text = getScoreLabel(analysis.score),
@@ -951,15 +1262,23 @@ private fun ResumeAnalysisResultSection(
                     Surface(
                         shape = CircleShape,
                         color = scoreColor,
-                        modifier = Modifier.size(64.dp)
+                        modifier = Modifier.size(68.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "${analysis.score}",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "${analysis.score}",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "/100",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 10.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -969,51 +1288,64 @@ private fun ResumeAnalysisResultSection(
 
             // Summary Section
             AnalysisCardSection(
-                title = "Summary",
+                title = "Summary Overview",
                 icon = Icons.Default.Description,
                 iconColor = MaterialTheme.colorScheme.primary,
                 onCopyClick = {
                     copyToClipboard(context, "Summary", analysis.summary)
+                    Toast.makeText(context, "Summary copied!", Toast.LENGTH_SHORT).show()
                 }
             ) {
                 Text(
                     text = analysis.summary,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    lineHeight = 22.sp
                 )
             }
 
             // Strengths Section
             AnalysisCardSection(
-                title = "Strengths",
+                title = "Key Strengths",
                 icon = Icons.Default.CheckCircle,
                 iconColor = Color(0xFF2E7D32),
                 onCopyClick = if (analysis.strengths.isNotEmpty()) {
                     {
                         val textToCopy = analysis.strengths.joinToString("\n") { "• $it" }
                         copyToClipboard(context, "Strengths", textToCopy)
+                        Toast.makeText(context, "Strengths copied!", Toast.LENGTH_SHORT).show()
                     }
                 } else null
             ) {
                 if (analysis.strengths.isEmpty()) {
                     Text("No specific strengths identified.", style = MaterialTheme.typography.bodyMedium)
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         analysis.strengths.forEach { strength ->
-                            Row(verticalAlignment = Alignment.Top) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = Color(0xFF2E7D32),
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .padding(top = 2.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = strength,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF2E7D32).copy(alpha = 0.08f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = Color(0xFF2E7D32),
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .padding(top = 2.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = strength,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }
@@ -1022,13 +1354,14 @@ private fun ResumeAnalysisResultSection(
 
             // Technical Skills Section with Chips
             AnalysisCardSection(
-                title = "Technical Skills",
+                title = "Technical Skills Found",
                 icon = Icons.Default.Psychology,
                 iconColor = MaterialTheme.colorScheme.secondary,
                 onCopyClick = if (analysis.technicalSkills.isNotEmpty()) {
                     {
                         val textToCopy = analysis.technicalSkills.joinToString(", ")
                         copyToClipboard(context, "Technical Skills", textToCopy)
+                        Toast.makeText(context, "Skills copied!", Toast.LENGTH_SHORT).show()
                     }
                 } else null
             ) {
@@ -1042,7 +1375,7 @@ private fun ResumeAnalysisResultSection(
                         analysis.technicalSkills.forEach { skill ->
                             AssistChip(
                                 onClick = {},
-                                label = { Text(skill, fontWeight = FontWeight.Medium) },
+                                label = { Text(skill, fontWeight = FontWeight.SemiBold) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Default.Star,
@@ -1051,7 +1384,7 @@ private fun ResumeAnalysisResultSection(
                                     )
                                 },
                                 colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
                                     labelColor = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             )
@@ -1062,32 +1395,59 @@ private fun ResumeAnalysisResultSection(
 
             // Missing Skills Section with Chips & Copy
             AnalysisCardSection(
-                title = "Missing / Recommended Skills",
+                title = "Missing Skills & Skill Gap",
                 icon = Icons.Default.Warning,
                 iconColor = MaterialTheme.colorScheme.error,
                 onCopyClick = if (analysis.missingSkills.isNotEmpty()) {
                     {
                         val textToCopy = analysis.missingSkills.joinToString("\n") { "• $it" }
                         copyToClipboard(context, "Missing Skills", textToCopy)
+                        Toast.makeText(context, "Missing skills copied!", Toast.LENGTH_SHORT).show()
                     }
                 } else null
             ) {
                 if (analysis.missingSkills.isEmpty()) {
-                    Text("No missing skills identified!", style = MaterialTheme.typography.bodyMedium)
+                    Text("No missing skills identified! Great job.", style = MaterialTheme.typography.bodyMedium)
                 } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        analysis.missingSkills.forEach { missing ->
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(missing, fontWeight = FontWeight.Medium) },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                                    labelColor = MaterialTheme.colorScheme.onErrorContainer
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "💡 Tap any missing skill chip below to open its AI Skill Learning Guide ↗",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            analysis.missingSkills.forEach { missing ->
+                                AssistChip(
+                                    onClick = {
+                                        onMissingSkillClick(
+                                            missing,
+                                            targetJobRole.trim()
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "$missing ↗",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.School,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    },
+                                    colors = AssistChipDefaults.assistChipColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                        labelColor = MaterialTheme.colorScheme.onErrorContainer
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -1102,6 +1462,7 @@ private fun ResumeAnalysisResultSection(
                     {
                         val textToCopy = analysis.suggestions.joinToString("\n") { "• $it" }
                         copyToClipboard(context, "Improvement Suggestions", textToCopy)
+                        Toast.makeText(context, "Suggestions copied!", Toast.LENGTH_SHORT).show()
                     }
                 } else null
             ) {
@@ -1110,20 +1471,30 @@ private fun ResumeAnalysisResultSection(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         analysis.suggestions.forEach { suggestion ->
-                            Row(verticalAlignment = Alignment.Top) {
-                                Icon(
-                                    imageVector = Icons.Default.Lightbulb,
-                                    contentDescription = null,
-                                    tint = Color(0xFFF57F17),
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .padding(top = 2.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = suggestion,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFF57F17).copy(alpha = 0.08f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lightbulb,
+                                        contentDescription = null,
+                                        tint = Color(0xFFF57F17),
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .padding(top = 2.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = suggestion,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        lineHeight = 20.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -1144,14 +1515,17 @@ private fun AnalysisCardSection(
     onCopyClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    Surface(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -26,5 +26,7 @@ data class ResumeHistoryEntity(
 
     val jobDescription: String? = null,
 
+    val targetJobRole: String? = null,
+
     val analyzedAt: Long = System.currentTimeMillis()
 )
